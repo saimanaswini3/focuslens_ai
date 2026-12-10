@@ -23,3 +23,8 @@ private_usage/
 usage*.csv
 usage*.json
 usage*.jsonl
+
+# Frontend dependencies, generated bundles, and npm cache
+node_modules/
+web/dist/
+.npm-cache/

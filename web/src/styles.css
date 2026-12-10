@@ -1,0 +1,94 @@
+@import "tailwindcss";
+
+:root {
+  font-family: "Segoe UI", system-ui, sans-serif;
+  color: #201a31;
+  background: #f6f7fb;
+  font-synthesis: none;
+  --muted: #686279;
+  --line: #e9e6f0;
+  --purple: #6435d1;
+  --purple-soft: #f0eaff;
+}
+
+body { min-width: 280px; }
+h1 { font-size: clamp(2rem, 4vw, 2.75rem); font-weight: 720; line-height: 1.12; letter-spacing: -.055em; }
+h2 { font-size: 1.2rem; font-weight: 680; letter-spacing: -.025em; }
+h3 { font-size: 1rem; font-weight: 680; }
+.muted { color: var(--muted); }
+
+.app-shell { min-height: 100dvh; }
+.sidebar { padding: .85rem 1rem; background: white; border-bottom: 1px solid var(--line); }
+.brand { display: inline-flex; align-items: center; gap: .7rem; font-size: 1.125rem; font-weight: 730; letter-spacing: -.035em; white-space: nowrap; }
+.brand-mark { display: grid; place-items: center; width: 2.45rem; height: 2.45rem; color: white; background: var(--purple); border-radius: .8rem; }
+.brand-ai { color: var(--purple); }
+.menu-toggle { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; color: var(--purple); border-radius: .7rem; background: var(--purple-soft); cursor: pointer; }
+.navigation { display: none; gap: .3rem; margin-top: 1rem; }
+.navigation.expanded { display: grid; }
+.nav-link { display: flex; align-items: center; gap: .75rem; padding: .7rem .8rem; border-radius: .65rem; font-size: .925rem; font-weight: 570; color: #554e66; }
+.nav-link:hover { background: #f7f5fb; color: var(--purple); }
+.nav-link[aria-current="page"] { color: var(--purple); background: var(--purple-soft); font-weight: 700; }
+.sidebar-footer { display: none; }
+
+.workspace { width: min(100%, 87rem); min-width: 0; margin-inline: auto; padding: 1.5rem 1rem 2.5rem; }
+.page-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1.65rem; }
+.date-line { display: flex; align-items: center; gap: .45rem; margin-top: .55rem; color: var(--muted); font-size: .94rem; }
+.connection { display: inline-flex; align-items: center; gap: .45rem; padding: .45rem .7rem; border: 1px solid var(--line); border-radius: 999px; background: white; color: var(--muted); font-size: .875rem; font-weight: 630; }
+.connection.online { background: #edf8f2; border-color: #d8eee2; color: #246748; }
+.connection.offline { background: #fff4eb; border-color: #f3dfcf; color: #924518; }
+.stale-note { margin-bottom: 1rem; padding: .7rem .9rem; border-radius: .65rem; background: #fff4eb; color: #834014; font-size: .92rem; }
+
+.surface { min-width: 0; border: 1px solid var(--line); border-radius: 1.05rem; background: white; box-shadow: 0 2px 6px #201a3105; }
+.metric-grid, .chart-grid { display: grid; gap: .85rem; }
+.metric { min-height: 10rem; padding: 1rem; }
+.tile { display: inline-grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: .7rem; background: var(--purple-soft); color: var(--purple); }
+.tile.blue { background: #eaf1ff; color: #365eb3; }
+.tile.peach { background: #fdf0e8; color: #9e532d; }
+.metric-label { margin-top: .85rem; color: var(--muted); font-size: .9rem; font-weight: 620; letter-spacing: 0; }
+.metric-value { margin-top: .23rem; font-size: clamp(1.3rem, 2.25vw, 1.95rem); font-weight: 720; letter-spacing: -.045em; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.metric-note { margin-top: .14rem; font-size: .82rem; color: var(--muted); }
+
+.section-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; margin-block: 1.8rem .8rem; }
+.refresh-note { display: flex; align-items: center; gap: .35rem; font-size: .82rem; color: var(--muted); }
+.usage-message { display: grid; justify-items: center; align-content: center; gap: .65rem; min-height: 15rem; padding: 1.5rem; text-align: center; }
+.chart-card { padding: 1rem; }
+.chart-caption { margin-top: .2rem; font-size: .88rem; }
+.bar-scroll { margin-top: .8rem; max-height: 20rem; overflow-y: auto; }
+.donut { position: relative; height: 11.4rem; margin-top: .4rem; }
+.donut-total { pointer-events: none; position: absolute; inset: 0; display: grid; place-content: center; text-align: center; }
+.donut-total strong { font-size: 1.1rem; letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
+.donut-total span { color: var(--muted); font-size: .8rem; }
+.legend { display: grid; gap: .42rem; margin-top: .45rem; }
+.legend li { display: grid; grid-template-columns: .65rem minmax(0, 1fr) auto; align-items: center; gap: .6rem; font-size: .86rem; color: #514b61; }
+.legend-dot { width: .58rem; height: .58rem; border-radius: 50%; }
+.legend-value { font-weight: 680; font-variant-numeric: tabular-nums; }
+:focus-visible { outline: 2px solid var(--purple); outline-offset: 3px; }
+
+@media (max-width: 559px) {
+  .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .metric { min-height: 8.7rem; }
+  .metric:first-child { grid-column: 1 / -1; min-height: 8rem; }
+  .metric-value { line-height: 1.25; }
+}
+
+@media (min-width: 560px) {
+  .workspace { padding: 2rem 1.6rem 3rem; }
+  .metric-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .metric, .chart-card { padding: 1.15rem; }
+}
+
+@media (min-width: 850px) {
+  .app-shell { display: grid; grid-template-columns: 14rem minmax(0, 1fr); }
+  .sidebar { position: sticky; top: 0; align-self: start; display: flex; flex-direction: column; height: 100dvh; padding: 1.65rem 1rem 1.15rem; border-right: 1px solid var(--line); border-bottom: 0; }
+  .brand { margin-left: .28rem; }
+  .menu-toggle { display: none; }
+  .navigation { display: grid; margin-top: 2.45rem; }
+  .sidebar-footer { display: flex; align-items: center; gap: .5rem; margin-top: auto; border-top: 1px solid var(--line); padding: .85rem .35rem 0; color: var(--muted); font-size: .85rem; }
+  .workspace { padding: 2.5rem clamp(1.6rem, 3.5vw, 3.4rem) 3rem; }
+}
+
+@media (min-width: 1050px) {
+  .chart-grid { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); }
+  .metric-grid, .chart-grid { gap: 1rem; }
+  .metric, .chart-card { padding: 1.3rem; }
+}

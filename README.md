@@ -18,6 +18,7 @@ opt-in, the tracker also saves completed sessions to the local API.
 - `tracker/test_delivery.py` tests tracker delivery against a temporary queue and a loopback API.
 - `tracker/requirements.txt` lists the two packages the tracker needs.
 - `api/` contains the standalone local backend and API tests.
+- `web/` contains the React dashboard, Vite configuration, and frontend tests.
 - `.venv/` holds Python and packages for this project after setup.
 
 In `main.py`, `get_active_app()` uses pywin32 to ask Windows which window is in
@@ -275,3 +276,59 @@ It leaves all other sessions intact and can be run again safely.
 ```powershell
 .\.venv\Scripts\python.exe -m api.remove_sample_session --confirm
 ```
+
+## Phase 4A React dashboard
+
+The dashboard reads today's analytics from the same local API as the tracker.
+React Router provides navigation for Dashboard, App Usage, Analytics,
+Focus Timer, Tasks, and Settings. Dashboard is functional, and the other
+five pages are labelled placeholders.
+
+The dashboard shows active screen time, the number of applications, the
+most-used application, and two Recharts views of application usage. It reads
+the totals calculated by FastAPI, translates common executable names such as
+`code.exe` to readable labels, and refreshes every 10 seconds while the
+dashboard is open. If the API becomes unavailable, the last successful
+snapshot stays on screen with a stale-data notice until a request succeeds.
+An empty day shows zero active time and zero applications.
+
+### Start the API and dashboard
+
+Use Node.js 20.19+ on the 20.x line or 22.12+ and Python 3.10+. In
+**PowerShell window 1**, from the project folder:
+
+```powershell
+if (-not (Test-Path .\.venv\Scripts\python.exe)) { py -m venv .venv }
+.\.venv\Scripts\python.exe -m pip install -r api\requirements.txt
+.\.venv\Scripts\python.exe -m api
+```
+
+In **PowerShell window 2**, from the same folder:
+
+```powershell
+npm.cmd --prefix web ci
+npm.cmd --prefix web run dev
+```
+
+Open [the local dashboard](http://127.0.0.1:5173/). Vite serves React and
+forwards only the dashboard analytics path to FastAPI on `127.0.0.1:8000`.
+Both servers listen on loopback. The browser reads JSON over HTTP, and
+FastAPI owns the SQLite file.
+
+To see new data, use the tracker with `--share-usage` as shown in Phase 3B.
+Switch apps to complete a session and allow up to 10 seconds for it to
+appear. To check reconnection, stop the backend with Ctrl+C, wait for the
+offline indicator, then restart it. The dashboard should recover on its own.
+Resize the browser or use its mobile view to check the collapsible navigation.
+
+### Test and build
+
+```powershell
+npm.cmd --prefix web test
+npm.cmd --prefix web run build
+npm.cmd --prefix web run preview
+```
+
+The production build goes to `web/dist/`. The optional local preview serves
+that build at `http://127.0.0.1:4173/` and uses the same analytics proxy.
+Keep FastAPI running in the other window for live data in preview.
