@@ -3,6 +3,8 @@ from collections import defaultdict
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 import math
+import sqlite3
+import sys
 import time
 
 import psutil
@@ -11,6 +13,11 @@ import win32api
 import win32gui
 import win32process
 import win32service
+
+if __package__:
+    from .delivery import SessionDelivery, pending_database
+else:
+    from delivery import SessionDelivery, pending_database
 
 
 DEFAULT_IDLE_SECONDS = 60
@@ -73,7 +80,8 @@ class Session:
 
 
 class UsageTracker:
-    def __init__(self) -> None:
+    def __init__(self, delivery: SessionDelivery | None = None) -> None:
+        self.delivery = delivery
         self.session: Session | None = None
         self.last_active_sample: SampleTime | None = None
         self.totals: dict[str, float] = defaultdict(float)
@@ -101,6 +109,12 @@ class UsageTracker:
             f"-> {end.local.isoformat(timespec='milliseconds')} | {duration:.2f} s",
             flush=True,
         )
+        if self.delivery is not None:
+            try:
+                self.delivery.enqueue(session.app, session.start.local, duration)
+            except (OSError, sqlite3.Error):
+                print("Could not write the session to the local queue. It is included "
+                      "in the terminal summary.", file=sys.stderr, flush=True)
 
     def print_summary(self) -> None:
         print("\nUsage summary")
@@ -147,8 +161,15 @@ def sample_usage(
         tracker.update(app, sample)
 
 
-def main(idle_threshold: float = DEFAULT_IDLE_SECONDS) -> None:
-    tracker = UsageTracker()
+def main(idle_threshold: float = DEFAULT_IDLE_SECONDS, *, share_usage: bool = False) -> None:
+    delivery = None
+    if share_usage:
+        try:
+            delivery = SessionDelivery(pending_database())
+        except (OSError, sqlite3.Error):
+            print("Could not open the local session queue. Tracking in the terminal only.",
+                  file=sys.stderr, flush=True)
+    tracker = UsageTracker(delivery)
     try:
         while True:
             sample_usage(tracker, idle_threshold)
@@ -156,6 +177,9 @@ def main(idle_threshold: float = DEFAULT_IDLE_SECONDS) -> None:
     except KeyboardInterrupt:
         sample_usage(tracker, idle_threshold, stopping=True)
         tracker.print_summary()
+    finally:
+        if delivery is not None:
+            delivery.close()
 
 
 if __name__ == "__main__":
@@ -166,7 +190,12 @@ if __name__ == "__main__":
         default=DEFAULT_IDLE_SECONDS,
         help="seconds without input before pausing (default: 60)",
     )
+    parser.add_argument(
+        "--share-usage",
+        action="store_true",
+        help="save app sessions in a local queue and send them to 127.0.0.1:8000",
+    )
     args = parser.parse_args()
     if not math.isfinite(args.idle_seconds) or args.idle_seconds <= 0:
         parser.error("--idle-seconds must be a positive finite number")
-    main(args.idle_seconds)
+    main(args.idle_seconds, share_usage=args.share_usage)
