@@ -2,6 +2,11 @@ import { useState } from 'react'
 import { Activity, ChartNoAxesCombined, Focus, LayoutGrid, ListTodo, Menu, Monitor, Settings, Timer, X } from 'lucide-react'
 import { NavLink, Route, Routes } from 'react-router-dom'
 import Dashboard from './Dashboard.jsx'
+import Analytics from './Analytics.jsx'
+import AppUsage from './AppUsage.jsx'
+import Tasks from './Tasks.jsx'
+import FocusProvider from './FocusProvider.jsx'
+import FocusTimer from './FocusTimer.jsx'
 
 const pages = [
   ['/', 'Dashboard', LayoutGrid],
@@ -57,13 +62,19 @@ export default function App() {
     <div className="app-shell">
       <Sidebar />
       <main className="workspace">
-        <Routes>
-          <Route index element={<Dashboard />} />
-          {pages.slice(1).map(([path, label, Icon]) => (
-            <Route key={path} path={path} element={<Placeholder title={label} icon={Icon} />} />
-          ))}
-          <Route path="*" element={<Placeholder title="Page not found" icon={Focus} />} />
-        </Routes>
+        <FocusProvider>
+          <Routes>
+            <Route index element={<Dashboard />} />
+            <Route path="/analytics" element={<Analytics />} />
+            <Route path="/app-usage" element={<AppUsage />} />
+            <Route path="/tasks" element={<Tasks />} />
+            <Route path="/focus-timer" element={<FocusTimer />} />
+            {pages.slice(5).map(([path, label, Icon]) => (
+              <Route key={path} path={path} element={<Placeholder title={label} icon={Icon} />} />
+            ))}
+            <Route path="*" element={<Placeholder title="Page not found" icon={Focus} />} />
+          </Routes>
+        </FocusProvider>
       </main>
     </div>
   )

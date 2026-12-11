@@ -17,6 +17,12 @@ const response = (body) => ({ ok: true, json: async () => body })
 const emptyUsage = { ...currentUsage, total_active_seconds: 0, applications: [] }
 
 function showDashboard() {
+  const fetch = globalThis.fetch
+  vi.stubGlobal('fetch', (url, options) => url.startsWith('/api/focus/')
+    ? Promise.resolve(response({
+      today_focus_ms: 60_000, today_completed_focus: 1, focus_since_long_break: 1,
+      sessions: [], task_focus_ms: {}, has_more: false,
+    })) : fetch(url, options))
   return render(<MemoryRouter><App /></MemoryRouter>)
 }
 
@@ -37,6 +43,8 @@ describe('dashboard', () => {
     const metrics = within(screen.getByRole('region', { name: 'Usage summary' }))
     expect(metrics.getByText('1h 2m 11s')).toBeTruthy()
     expect(metrics.getByText('2')).toBeTruthy()
+    const focus = within(screen.getByRole('region', { name: 'Focus summary' }))
+    expect(focus.getByText('1m')).toBeTruthy()
     expect(metrics.getByText('Visual Studio Code')).toBeTruthy()
     await act(async () => { await vi.dynamicImportSettled() })
     expect(await screen.findByRole('heading', { name: 'Time by application' })).toBeTruthy()
@@ -83,13 +91,13 @@ describe('dashboard', () => {
     expect(screen.queryByText(/last available usage snapshot/)).toBeNull()
   })
 
-  it('routes all five secondary pages to labelled placeholders and stops polling', async () => {
+  it('routes the remaining secondary pages to labelled placeholders and stops polling', async () => {
     vi.useFakeTimers()
     const fetch = vi.fn().mockResolvedValue(response(emptyUsage))
     vi.stubGlobal('fetch', fetch)
     await act(async () => { showDashboard() })
     const nav = within(screen.getByRole('navigation', { name: 'Main navigation' }))
-    for (const name of ['App Usage', 'Analytics', 'Focus Timer', 'Tasks', 'Settings']) {
+    for (const name of ['Settings']) {
       fireEvent.click(nav.getByRole('link', { name }))
       expect(screen.getByRole('heading', { name, level: 1 })).toBeTruthy()
       expect(screen.getByText('This page is a placeholder.')).toBeTruthy()

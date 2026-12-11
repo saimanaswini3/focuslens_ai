@@ -92,3 +92,92 @@ h3 { font-size: 1rem; font-weight: 680; }
   .metric-grid, .chart-grid { gap: 1rem; }
   .metric, .chart-card { padding: 1.3rem; }
 }
+
+.analytics-filters { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; padding: 1rem; margin-bottom: 1rem; }
+.analytics-filters label { display: grid; gap: .3rem; font-size: .9rem; font-weight: 620; }
+.analytics-filters :is(select, input, button) { min-height: 2.5rem; padding: .4rem .65rem; border: 1px solid var(--line); border-radius: .6rem; }
+.analytics-filters button { background: var(--purple-soft); color: var(--purple); cursor: pointer; }
+.analytics-error { flex-basis: 100%; color: #9b3029; }
+
+.app-usage-grid { display: grid; gap: .85rem; align-items: start; }
+.app-usage-list > li + li, .app-usage-sessions > li + li { border-top: 1px solid var(--line); }
+.app-usage-row { width: 100%; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .65rem;
+  align-items: center; text-align: left; padding: .7rem; border-radius: .65rem; cursor: pointer; }
+.app-usage-row:hover, .app-usage-row[aria-pressed="true"] { background: var(--purple-soft); }
+.app-usage-name { overflow-wrap: anywhere; }
+.app-usage-row small { display: block; color: var(--muted); }
+.app-usage-stats { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .4rem; }
+.app-usage-stats strong { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.app-usage-button { flex: none; cursor: pointer; }
+.app-usage-sessions { margin-top: .6rem; }
+.app-usage-sessions li { display: flex; flex-wrap: wrap; gap: .15rem .65rem; justify-content: space-between; padding: .65rem 0; font-size: .875rem; }
+
+@media (min-width: 44rem) {
+  .app-usage-row { grid-template-columns: auto minmax(0, 1fr) minmax(13rem, 1fr); }
+  .app-usage-stats { grid-column: auto; }
+}
+@media (min-width: 76rem) {
+  .app-usage-grid.has-details { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
+}
+
+.task-summary { display: grid; gap: .85rem; }
+.task-metrics .metric:first-child { grid-column: auto; }
+.task-metrics .metric { min-height: 8rem; }
+.task-progress label { display: flex; justify-content: space-between; gap: .5rem; margin-bottom: .5rem; }
+.task-progress progress { display: block; width: 100%; accent-color: var(--purple); }
+.task-form { display: grid; gap: .75rem; margin-bottom: 1rem; }
+.task-form-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: .75rem; }
+.task-form label { min-width: 0; display: grid; gap: .3rem; font-size: .9rem; font-weight: 620; }
+.task-form :is(input, select, textarea), .task-actions button, .task-views button,
+.task-feedback button, button.task-primary {
+  min-height: 2.5rem; padding: .4rem .65rem; border: 1px solid var(--line); border-radius: .6rem;
+}
+.task-actions, .task-views, .task-feedback { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.task-actions button, .task-views button, .task-feedback button, button.task-primary { cursor: pointer; }
+.task-actions button:disabled, button.task-primary:disabled { opacity: .55; cursor: default; }
+button.task-primary, .task-views button[aria-pressed="true"] { background: var(--purple-soft); color: var(--purple); }
+.task-views { margin-bottom: .75rem; }
+.task-views button { background: white; }
+.task-list { padding-inline: 1rem; }
+.task-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .7rem; padding-block: .85rem; }
+.task-list li + li { border-top: 1px solid var(--line); }
+.task-list article { min-width: 0; overflow-wrap: anywhere; }
+.task-description { white-space: pre-wrap; margin-top: .25rem; }
+.task-meta { display: flex; flex-wrap: wrap; gap: .2rem .75rem; margin-top: .35rem; font-size: .875rem; }
+.task-meta .analytics-error { flex-basis: auto; }
+.task-delete { color: #9b3029; }
+.task-feedback { justify-content: space-between; }
+.task-notice { margin-bottom: .75rem; color: #246748; }
+
+@media (min-width: 560px) { .task-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1100px) { .task-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+.focus-layout, .focus-side { display: grid; gap: .85rem; align-items: start; }
+.focus-timer { display: grid; gap: .85rem; }
+.focus-modes, .focus-controls, .focus-goal { margin-bottom: 0; }
+.focus-countdown { font-size: clamp(2.8rem, 8vw, 5rem); font-weight: 720; line-height: 1; font-variant-numeric: tabular-nums; }
+.focus-sound { display: flex; align-items: center; gap: .5rem; }
+.focus-sound input { accent-color: var(--purple); }
+.focus-summary { display: grid; gap: .75rem; }
+.focus-summary-heading { display: flex; flex-wrap: wrap; gap: .4rem 1rem; justify-content: space-between; align-items: center; }
+.focus-summary-heading a { color: var(--purple); text-decoration: underline; }
+.focus-summary dl { display: flex; flex-wrap: wrap; gap: .5rem 2rem; }
+.focus-summary dt { color: var(--muted); font-size: .875rem; }
+.focus-summary dd { font-weight: 680; }
+.focus-history { margin-top: 1rem; }
+.focus-history > p, .focus-history .task-actions { margin-top: .65rem; }
+.focus-session-list li { overflow-wrap: anywhere; }
+.focus-session-list li > div { min-width: 0; }
+
+@media (min-width: 1000px) {
+  .focus-layout { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
+}
+
+.focus-clock { position: relative; display: grid; place-items: center; width: min(100%, 21rem); aspect-ratio: 1; margin: .35rem auto; }
+.focus-ring { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke-width: 9; }
+.focus-ring-track { stroke: var(--line); }
+.focus-ring-progress { stroke: var(--purple); stroke-linecap: round; }
+.focus-clock-face { position: relative; min-width: 0; max-width: 76%; text-align: center; }
+.focus-clock .focus-countdown { font-size: clamp(1.65rem, 8vw, 3.8rem); }
+.focus-elapsed { color: var(--muted); font-size: .875rem; margin-top: .6rem; }
+.focus-elapsed strong { color: var(--purple); font-variant-numeric: tabular-nums; white-space: nowrap; }

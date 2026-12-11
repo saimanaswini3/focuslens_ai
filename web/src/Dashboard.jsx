@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react'
 import { CalendarDays, Clock3, LayoutGrid, Monitor, RefreshCw, Trophy, Wifi, WifiOff } from 'lucide-react'
+import FocusSummary from './FocusSummary.jsx'
 import { useTodayUsage } from './useTodayUsage.js'
 import { formatDuration } from './usage.js'
 
@@ -11,7 +12,7 @@ const statusLabels = {
   offline: 'Backend offline',
 }
 
-function Metric({ icon: Icon, label, value, note, tone }) {
+export function Metric({ icon: Icon, label, value, note, tone }) {
   return (
     <article className="surface metric">
       <span className={`tile ${tone}`}><Icon size={21} aria-hidden="true" /></span>
@@ -82,6 +83,7 @@ export default function Dashboard() {
           <UsageCharts usage={usage} />
         </Suspense>
       ) : <UsageMessage status={usage ? 'online' : status} />}
+      <div className="mt-5"><FocusSummary dashboard /></div>
     </>
   )
 }

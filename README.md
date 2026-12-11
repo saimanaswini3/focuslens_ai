@@ -115,7 +115,7 @@ the same computer.
 | `api/main.py` | Creates the FastAPI app, initializes SQLite at startup, and connects each URL to a Python function. |
 | `api/models.py` | Uses Pydantic to validate requests and describe response fields. |
 | `api/database.py` | Reads and writes the table with Python's built-in `sqlite3`. SQL uses `?` placeholders to pass values separately from the query. |
-| `api/analytics.py` | Finds today's local midnight boundaries and sums session time within them. |
+| `api/analytics.py` | Finds local midnight boundaries and calculates daily and historical usage. |
 | `api/test_api.py` | Tests the API with a new temporary SQLite file per test. |
 | `api/requirements.txt` and `api/requirements-test.txt` | List backend and test dependencies. |
 
@@ -166,7 +166,7 @@ if (-not (Test-Path .\.venv\Scripts\python.exe)) { py -m venv .venv }
 ```
 
 Open the [interactive API docs](http://127.0.0.1:8000/docs) or use a second
-PowerShell window to try all four endpoints with a sample session.
+PowerShell window to try the original API endpoints with a sample session.
 
 ```powershell
 $baseUrl = 'http://127.0.0.1:8000'
@@ -281,8 +281,8 @@ It leaves all other sessions intact and can be run again safely.
 
 The dashboard reads today's analytics from the same local API as the tracker.
 React Router provides navigation for Dashboard, App Usage, Analytics,
-Focus Timer, Tasks, and Settings. Dashboard is functional, and the other
-five pages are labelled placeholders.
+Focus Timer, Tasks, and Settings. Dashboard, App Usage, Analytics, Focus Timer, and Tasks are functional.
+Settings is a labelled placeholder.
 
 The dashboard shows active screen time, the number of applications, the
 most-used application, and two Recharts views of application usage. It reads
@@ -311,7 +311,7 @@ npm.cmd --prefix web run dev
 ```
 
 Open [the local dashboard](http://127.0.0.1:5173/). Vite serves React and
-forwards only the dashboard analytics path to FastAPI on `127.0.0.1:8000`.
+forwards the allowlisted analytics, task, and focus paths to FastAPI on `127.0.0.1:8000`.
 Both servers listen on loopback. The browser reads JSON over HTTP, and
 FastAPI owns the SQLite file.
 
@@ -332,3 +332,257 @@ npm.cmd --prefix web run preview
 The production build goes to `web/dist/`. The optional local preview serves
 that build at `http://127.0.0.1:4173/` and uses the same analytics proxy.
 Keep FastAPI running in the other window for live data in preview.
+
+
+## Phase 4B Historical Screen-Time Analytics
+
+Open **Analytics** from the sidebar. Choose **Today**, **Yesterday**,
+**Last 7 Days**, **Last 30 Days**, or **Custom Date Range**. The rolling
+ranges include today. Both custom dates are inclusive, with a maximum of
+366 calendar days. The browser and API use the same computer's local dates.
+
+| Request | Result |
+| --- | --- |
+| `GET /analytics/daily?date=YYYY-MM-DD` | Historical summary for one day. |
+| `GET /analytics/range?start_date=YYYY-MM-DD&end_date=YYYY-MM-DD` | Historical summary for an inclusive date range. |
+
+Both responses contain `start_date`, `end_date`, `total_active_seconds`,
+`daily_usage` (one row per date, including dates with zero usage),
+`applications` (sorted by time, longest first), `daily_average_seconds`,
+and `most_used_application` (null when there is no usage). Each daily
+row also contains that day's application list. The average divides the total
+by all selected calendar days. Invalid dates, reversed ranges, and oversized
+ranges return HTTP 422. The dashboard's today endpoint keeps its original
+response.
+
+SQLite stores session times in UTC. The API finds each midnight in the
+computer's local time zone, reads matching sessions through a parameterized
+query, and splits sessions at those boundaries. It counts overlapping time
+once, using the earlier start and then the session ID to break ties. The
+browser displays those totals in summary cards and Recharts. Only completed
+sessions saved to the local SQLite database contribute to the results.
+The Analytics page refreshes every 10 seconds and can show the last
+successful snapshot for the selected dates while the API reconnects.
+
+### Manually check historical analytics
+
+1. Start the API and web server using the Phase 4A commands. Start the
+   tracker with `--share-usage`, use two apps, then switch away from each
+   to complete its session.
+2. Open Analytics and select **Today**. Check the summary, daily chart,
+   and application charts. Compare the total with Dashboard or the response
+   from `GET /analytics/today`.
+3. Select **Yesterday**, **Last 7 Days**, and **Last 30 Days**. Check that
+   the header shows the expected dates and includes today for the rolling
+   ranges. Days without records contribute zero to the chart and average.
+4. Choose **Custom Date Range**, enter dates, and select **Apply dates**.
+   Try a range with records, a range with no records, and an end date before
+   the start date. The reversed range should show a validation message.
+5. Stop the API, wait up to 15 seconds, and check the offline message.
+   Restart the API and check that Analytics reconnects. Narrow the browser
+   window to check that the controls and charts fit below the navigation.
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest -v tracker.test_main api.test_api tracker.test_delivery
+npm.cmd --prefix web test
+npm.cmd --prefix web run build
+```
+
+## Phase 4C Detailed App Usage
+
+Open **App Usage** from the sidebar and choose a date range. The list shows
+each recorded executable with a readable name, a local icon, active time,
+share of total active time, and session count. Search matches the displayed
+name or executable. Sorting uses longest active time, alphabetical display
+name, or highest session count. Search narrows the displayed list while the
+percentage still uses total active time for the entire selected range.
+
+Select an app to open its daily chart and up to 20 recent sessions, ordered
+by latest recorded end time. Dates with no active time appear as zero.
+Session timestamps are displayed in local time and clipped to the selected
+range. A record that crosses midnight counts as one session while its active
+time is split by day. A fully overlapped session still counts as a record
+and contributes zero active time. The app list and details refresh every
+10 seconds and identify stale results during an API outage.
+
+Both endpoints use inclusive local dates and the same date validation and
+overlap rules as Historical Analytics.
+
+| Request | Result |
+| --- | --- |
+| `GET /analytics/apps?start_date=YYYY-MM-DD&end_date=YYYY-MM-DD` | Range active total and each application's duration and recorded session count. |
+| `GET /analytics/app?start_date=YYYY-MM-DD&end_date=YYYY-MM-DD&app_name=notepad.exe` | Selected executable's daily active usage and recent sessions with clipped timestamps and attributed active duration. |
+
+The API uses the existing SQLite records and the same parameterized range
+query. The browser talks to the loopback API through Vite's allowlisted
+proxy. Icons ship with the frontend. The API launcher disables HTTP access
+logs so selecting an app does not write its executable name to the console.
+
+### Manually check App Usage
+
+1. Start the API and web server as described in Phase 4A. Run the tracker
+   with `--share-usage`, switch between two apps a few times, then open
+   **App Usage → Today**.
+2. Check that the recorded apps show names, icons, durations, shares, and
+   session counts. Search by display name and executable, then clear the
+   search and try all three sort options.
+3. Select an app. Check its daily chart and recent session times. Compare its
+   active duration with the same app and range under **Analytics**. Close
+   the details or select another app.
+4. Try **Yesterday**, both rolling presets, and a custom range. Check a
+   range with no records and a reversed range. Try a search with no matches.
+5. Stop and restart the local API to check the offline message and automatic
+   recovery. On a narrow browser window, select an app and check that the
+   list and detail views fit vertically.
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest -v tracker.test_main api.test_api tracker.test_delivery
+npm.cmd --prefix web test
+npm.cmd --prefix web run build
+```
+
+## Phase 5 To-do List and Task Management
+
+Start the same local API and web server described in Phase 4A. Open
+**Tasks** in the sidebar. No tracker process is needed to use Tasks.
+On startup the API creates a `tasks` table in
+`%LOCALAPPDATA%\FocusLensAI\private_tasks\tasks.sqlite3`, outside the project
+folder and separate from screen-time records. Restarting the API or browser
+keeps your saved tasks. The browser sends task data only to the local API through the Vite
+proxy.
+
+Each task has a stable UUID, a title, an optional description, a category
+(Study, Coding, Project, Work, or Personal), a priority, a due date, and a
+status. The API sets the created and updated timestamps in UTC. Completing
+a task also sets its completion timestamp. Editing a completed task keeps
+that timestamp, reopening clears it, and completing it again records a new
+one. Future focus sessions can refer to the task by its UUID.
+
+| Request | Result |
+| --- | --- |
+| `POST /tasks` | Creates a task and returns its record with HTTP 201. |
+| `GET /tasks` | Lists saved tasks in due-date order. |
+| `GET /tasks/{task_id}` | Returns one task. |
+| `PATCH /tasks/{task_id}` | Updates only the supplied fields. Send `description: null` to clear the description. |
+| `DELETE /tasks/{task_id}` | Removes one task and returns HTTP 204. |
+
+Dates use `YYYY-MM-DD` and refer to the computer's local calendar. Create
+requests require a title, category, priority, and due date. Status defaults
+to `Pending`. Invalid fields return HTTP 422, and a valid UUID with no
+matching task returns HTTP 404. The API passes task fields to SQLite using
+parameterized queries.
+
+The summary covers all saved tasks. Pending includes both Pending and In
+Progress. Overdue counts unfinished tasks due before today. **Today** and
+**Upcoming** show unfinished tasks due today and after today, respectively.
+**Completed** shows finished tasks, and **All Tasks** includes overdue tasks.
+Search, priority and status filters, and due-date sorting operate on the
+chosen view.
+
+### Manually check Tasks
+
+1. Open **Tasks → New task** and create tasks with dates before, on, and
+   after today. Use different categories and priorities. Check the summary,
+   overdue label, and Today and Upcoming views.
+2. Search by title, category, or description. Try both filters and reverse
+   the due-date sort. Edit a task and set it to **In Progress**.
+3. Complete a task and check the progress bar and **Completed** view.
+   Reopen it and check that it returns to Pending. Select **Delete**,
+   cancel once, then confirm and check that the task is removed.
+4. Restart the API and reload the browser. Check that saved changes are
+   still present. With Tasks open, stop the API and try refreshing or
+   saving an edit. Check the offline message, then restart the API and
+   verify the page reconnects. Check the page in a narrow browser window.
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest -v tracker.test_main api.test_api tracker.test_delivery api.test_tasks
+npm.cmd --prefix web test
+npm.cmd --prefix web run build
+```
+
+## Phase 6 Pomodoro Timer and Focus Sessions
+
+Start the local API and frontend using the Phase 4A commands, then open
+**Focus Timer**. The default modes are **Focus** (25 minutes), **Short
+break** (5 minutes), and **Long break** (15 minutes). Change the duration to
+any whole number from 1 to 240 minutes before starting. You can pause,
+resume, end early and save the time recorded so far, or reset and discard
+the current attempt after confirming. A completed long break resets the
+long-break suggestion, which appears after four completed focus timers.
+The countdown ring fills as the timer runs and shows both remaining time
+and elapsed time inside the circle. **Stopwatch** counts up without a
+planned duration or automatic finish. Use **End session** to save it, and
+use **Pause** and **Resume** to exclude interruptions.
+
+The timer remembers when it last started or resumed. It calculates the
+remaining time from the clock, so a slow or sleeping browser tab does not
+extend the timer. Paused intervals are excluded from focused minutes.
+Only one timer can run across tabs using the same FocusLens address and
+browser profile. Use a current browser with Web Locks support and keep
+using the same local URL. Active timer state, the daily goal, and queued
+records are kept in that browser's local storage. The optional tone may
+require interaction with the app after a reload because browsers can block
+automatic audio.
+
+If the API is unavailable when a timer finishes or ends early, the browser
+keeps the full session in its local queue and retries automatically while
+FocusLens is open. Reopening FocusLens also retries. Each record has a
+unique ID, so retrying the same record cannot duplicate it. Keep browser
+site data until pending records have synced. The API stores synced
+sessions in a separate `focus_sessions` table beside the private tasks
+table in `%LOCALAPPDATA%\FocusLensAI\private_tasks\tasks.sqlite3`.
+
+| Request | Result |
+| --- | --- |
+| `PUT /focus/sessions/{session_id}` | Saves a validated timer record. Repeating the same record returns the saved result. Different data with that ID returns HTTP 409. |
+| `GET /focus/history?limit=20&offset=0` | Returns today's focus time and completion count, focus time per task, and a page of session history. |
+
+Focus history shows timer mode, timestamps, completion status, and
+focused duration for Focus and Stopwatch modes. The API counts time spent
+running in either mode, including time before an early end. Breaks and paused time
+are excluded. Focus time crossing midnight is split between local calendar
+days, and completed sessions count on the date they finish. The Dashboard
+displays this focus summary separately from tracked application screen
+time. Data waiting to sync is flagged and appears in saved totals and
+history after the API accepts it.
+
+Choose a pending or in-progress task when starting a Focus timer, or
+choose **No task**. The Tasks page shows saved focus time per task.
+After a session you can complete its associated task from the Focus Timer.
+A historical session keeps the task ID and the title recorded when the
+timer started, including after that task is edited or deleted. Stopwatch
+also supports these task features. A Stopwatch session with recorded
+focus time counts toward the daily completed-session total and leaves
+the four-Pomodoro long-break suggestion unchanged.
+
+### Manually check the Focus Timer
+
+1. Select the three timer modes and check the default durations. Set Focus
+   to one minute and start it. Switch to Dashboard, return, and reload the
+   page. Open FocusLens at the same URL in a second tab and check that it
+   shows the same timer and cannot start another one.
+2. Pause the timer for several seconds, refresh, and confirm the display
+   stays paused. Resume it and leave the tab inactive past the deadline.
+   Return and check that the timer finished at the expected time and saved
+   exactly one minute of focus. Try **End session** and **Reset** separately.
+3. Start a Focus timer with a pending task. Finish it, check its total on
+   Tasks, and complete it from the timer page. Delete the task and confirm
+   that session history still shows its saved title.
+4. Save a daily goal and compare the Focus Timer progress with the separate
+   focus summary on Dashboard. Complete four short custom Focus timers
+   and check the long-break suggestion. Try the sound checkbox with audio
+   enabled in your browser.
+5. Stop the API before a timer finishes. Check the pending-sync message,
+   reload, then restart the API and confirm the record appears once. Restart
+   again and check that history and accumulated focus time are still there.
+6. Switch to **Stopwatch** and start from zero. Pause after a few seconds,
+   reload the page, then resume. Select **End session** and verify that
+   history shows the running time only and the daily focus total increases
+   by that amount.
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest -v tracker.test_main api.test_api tracker.test_delivery api.test_tasks api.test_focus
+npm.cmd --prefix web test
+npm.cmd --prefix web run build
+git diff --check
+```

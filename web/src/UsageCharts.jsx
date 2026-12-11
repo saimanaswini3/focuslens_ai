@@ -78,11 +78,39 @@ function UsageDonut({ usage }) {
   )
 }
 
+function DailyBars({ days }) {
+  return (
+    <section className="surface chart-card mb-3">
+      <h3>Daily screen time</h3>
+      <ul className="sr-only" aria-label="Daily durations">
+        {days.map((day) => <li key={day.date}>{day.date}, {formatDuration(day.total)}</li>)}
+      </ul>
+      <div className="h-64">
+        <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+          <BarChart data={days} margin={{ top: 12, right: 12 }}>
+            <CartesianGrid vertical={false} stroke="#ebe8f2" strokeDasharray="4 4" />
+            <XAxis dataKey="date" minTickGap={20} tickFormatter={(date) => date.slice(5)} />
+            <YAxis width={64} tickFormatter={formatDuration} />
+            <Tooltip formatter={formatDuration} contentStyle={tooltipStyle} />
+            <Bar dataKey="total" name="Active time" fill={colors[0]} radius={[5, 5, 0, 0]}
+              maxBarSize={42} isAnimationActive={false} />
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+    </section>
+  )
+}
+
 export default function UsageCharts({ usage }) {
   return (
-    <div className="chart-grid">
-      <ApplicationBars apps={usage.apps} />
-      <UsageDonut usage={usage} />
-    </div>
+    <>
+      {usage.days && <DailyBars days={usage.days} />}
+      {usage.apps.length > 0 && (
+        <div className="chart-grid">
+          <ApplicationBars apps={usage.apps} />
+          <UsageDonut usage={usage} />
+        </div>
+      )}
+    </>
   )
 }

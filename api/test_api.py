@@ -127,3 +127,152 @@ class ApiTests(TestCase):
                 {"app_name": "terminal.exe", "duration_seconds": 5},
             ],
         })
+
+    def test_history_splits_midnight_and_counts_overlap_once(self):
+        day = datetime(2026, 1, 14).date()
+        midnight = datetime.combine(day, time.min).astimezone(timezone.utc)
+        for session_id, app, start, end in (
+            ("first", "editor.exe", -30, 20),
+            ("second", "browser.exe", 10, 40),
+            ("nested", "other.exe", 15, 16),
+        ):
+            response = self.client.post("/sessions", json={
+                "session_id": session_id,
+                "app_name": app,
+                "start_time": (midnight + timedelta(seconds=start)).isoformat(),
+                "end_time": (midnight + timedelta(seconds=end)).isoformat(),
+                "duration_seconds": end - start,
+            })
+            self.assertEqual(response.status_code, 201, response.text)
+
+        response = self.client.get("/analytics/range", params={
+            "start_date": "2026-01-13", "end_date": "2026-01-15",
+        })
+        self.assertEqual(response.status_code, 200, response.text)
+        summary = response.json()
+        self.assertEqual(summary["total_active_seconds"], 70)
+        self.assertAlmostEqual(summary["daily_average_seconds"], 70 / 3)
+        self.assertEqual(summary["most_used_application"], {
+            "app_name": "editor.exe", "duration_seconds": 50,
+        })
+        self.assertEqual([(row["date"], row["total_active_seconds"]) for row in summary["daily_usage"]], [
+            ("2026-01-13", 30), ("2026-01-14", 40), ("2026-01-15", 0),
+        ])
+        daily = self.client.get("/analytics/daily", params={"date": day.isoformat()}).json()
+        self.assertEqual(daily["daily_usage"], summary["daily_usage"][1:2])
+        self.assertEqual(daily["daily_average_seconds"], 40)
+        self.assertEqual(summary["daily_usage"][2]["applications"], [])
+
+    def test_history_uses_independent_midnights_at_offset_changes(self):
+        start = datetime(2026, 3, 8, 5, tzinfo=timezone.utc)
+        end = datetime(2026, 3, 9, 4, tzinfo=timezone.utc)
+        response = self.client.post("/sessions", json=dict(
+            self.session, start_time=start.isoformat(), end_time=end.isoformat(),
+            duration_seconds=23 * 3600,
+        ))
+        self.assertEqual(response.status_code, 201, response.text)
+        with patch("api.analytics.local_midnight", side_effect=[start, end]) as midnight:
+            response = self.client.get("/analytics/daily?date=2026-03-08")
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(midnight.call_count, 2)
+        self.assertEqual(response.json()["total_active_seconds"], 23 * 3600)
+
+    def test_history_empty_and_invalid_dates(self):
+        result = self.client.get("/analytics/daily?date=2026-01-14").json()
+        self.assertEqual(result["total_active_seconds"], 0)
+        self.assertEqual(result["daily_average_seconds"], 0)
+        self.assertIsNone(result["most_used_application"])
+        self.assertEqual(result["daily_usage"], [{
+            "date": "2026-01-14", "total_active_seconds": 0, "applications": [],
+        }])
+        for path in (
+            "/analytics/daily", "/analytics/daily?date=20260114",
+            "/analytics/daily?date=2026-02-30", "/analytics/daily?date=9999-12-31",
+            "/analytics/range?start_date=2026-01-15&end_date=2026-01-14",
+            "/analytics/range?start_date=2025-01-01&end_date=2026-01-03",
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(self.client.get(path).status_code, 422)
+
+    def test_app_usage_matches_analytics_and_counts_each_record_once(self):
+        day = datetime(2026, 1, 14).date()
+        midnight = datetime.combine(day, time.min).astimezone(timezone.utc)
+        unusual_app = "app & #?.exe"
+        for session_id, app, start, end in (
+            ("boundary", unusual_app, -30, 20),
+            ("overlap", "second.exe", 10, 40),
+            ("covered", "covered.exe", 12, 18),
+            ("outside", unusual_app, -120, -90),
+        ):
+            response = self.client.post("/sessions", json={
+                "session_id": session_id,
+                "app_name": app,
+                "start_time": (midnight + timedelta(seconds=start)).isoformat(),
+                "end_time": (midnight + timedelta(seconds=end)).isoformat(),
+                "duration_seconds": end - start,
+            })
+            self.assertEqual(response.status_code, 201, response.text)
+
+        params = {"start_date": "2026-01-14", "end_date": "2026-01-15"}
+        summary = self.client.get("/analytics/apps", params=params)
+        self.assertEqual(summary.status_code, 200, summary.text)
+        self.assertEqual(summary.json()["total_active_seconds"], 40)
+        apps = {app["app_name"]: app for app in summary.json()["applications"]}
+        self.assertEqual({name: (app["duration_seconds"], app["session_count"])
+                          for name, app in apps.items()}, {
+            unusual_app: (20, 1), "second.exe": (20, 1), "covered.exe": (0, 1),
+        })
+        analytics = self.client.get("/analytics/range", params=params).json()
+        self.assertEqual(analytics["total_active_seconds"], summary.json()["total_active_seconds"])
+        for app in analytics["applications"]:
+            self.assertEqual(apps[app["app_name"]]["duration_seconds"], app["duration_seconds"])
+
+        for name, expected in ((unusual_app, 20), ("second.exe", 20), ("covered.exe", 0)):
+            detail = self.client.get("/analytics/app", params=params | {"app_name": name})
+            self.assertEqual(detail.status_code, 200, detail.text)
+            body = detail.json()
+            self.assertEqual(body["daily_usage"], [
+                {"date": "2026-01-14", "duration_seconds": expected},
+                {"date": "2026-01-15", "duration_seconds": 0},
+            ])
+            self.assertEqual(len(body["recent_sessions"]), 1)
+            session = body["recent_sessions"][0]
+            self.assertEqual(session["active_seconds"], expected)
+            if name == unusual_app:
+                self.assertEqual(datetime.fromisoformat(session["start_time"].replace("Z", "+00:00")), midnight)
+
+        across_midnight = self.client.get("/analytics/apps", params=params | {
+            "start_date": "2026-01-13",
+        }).json()
+        split_app = next(app for app in across_midnight["applications"] if app["app_name"] == unusual_app)
+        self.assertEqual(split_app["session_count"], 2)
+        self.assertEqual(split_app["duration_seconds"], 80)
+
+    def test_app_usage_returns_most_recent_sessions_and_validates_dates(self):
+        day = datetime(2026, 1, 14).date()
+        midnight = datetime.combine(day, time.min).astimezone(timezone.utc)
+        for index in range(21):
+            start = midnight + timedelta(minutes=index)
+            response = self.client.post("/sessions", json=dict(
+                self.session, session_id=str(index), start_time=start.isoformat(),
+                end_time=(start + timedelta(seconds=30)).isoformat(),
+            ))
+            self.assertEqual(response.status_code, 201, response.text)
+        params = {"start_date": day.isoformat(), "end_date": day.isoformat()}
+        detail_params = params | {"app_name": self.session["app_name"]}
+        detail = self.client.get("/analytics/app", params=detail_params)
+        self.assertEqual(detail.status_code, 200, detail.text)
+        self.assertEqual([s["session_id"] for s in detail.json()["recent_sessions"]],
+                         [str(i) for i in range(20, 0, -1)])
+        self.assertEqual(self.client.get("/analytics/apps", params=params).json()["applications"][0]["session_count"], 21)
+        self.assertEqual(self.client.get("/analytics/app", params=detail_params | {
+            "app_name": "missing.exe",
+        }).json()["recent_sessions"], [])
+        self.assertEqual(self.client.get("/analytics/apps", params={
+            "start_date": "2026-01-15", "end_date": "2026-01-15",
+        }).json(), {"total_active_seconds": 0, "applications": []})
+        self.assertEqual(self.client.get("/analytics/app", params=params).status_code, 422)
+        for path, query in (("/analytics/apps", params), ("/analytics/app", detail_params)):
+            with self.subTest(path=path):
+                self.assertEqual(self.client.get(path, params=query | {"start_date": "2026-02-30"}).status_code, 422)
+                self.assertEqual(self.client.get(path, params=query | {"end_date": "2026-01-13"}).status_code, 422)
